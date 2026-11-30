@@ -7,7 +7,7 @@
   const fileList = $("#file-list");
   const canvas = $("#gif-canvas");
   const ctx = canvas.getContext("2d", { alpha: true });
-  const state = { files: [], activeId: null, frames: [], frame: 0, renderedFrame: -1, previousFrame: null, restoreFrame: null, playing: false, loop: true, speed: 1, timer: null, zoom: 1, fit: true, background: 0, toastTimer: null };
+  const state = { files: [], activeId: null, frames: [], frame: 0, renderedFrame: -1, previousFrame: null, restoreFrame: null, frameCache: new Map(), frameCacheBytes: 0, playing: false, loop: true, speed: 1, timer: null, zoom: 1, fit: true, background: 0, toastTimer: null };
   const backgrounds = ["checker", "plain", "dark"];
   const frameCanvas = document.createElement("canvas");
   const frameContext = frameCanvas.getContext("2d");
@@ -59,9 +59,28 @@
   }
 
   function setZoom(value) {
+    const active = getActive();
+    const image = $("#image-wrap");
+    const target = active?.isGif ? canvas : $("#still-image");
+    if (!active || image.hidden || target.hidden) return;
+
+    const wrapRect = image.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const centerX = wrapRect.left + wrapRect.width / 2;
+    const centerY = wrapRect.top + wrapRect.height / 2;
+    const fractionX = targetRect.width > 0 ? (centerX - targetRect.left) / targetRect.width : 0.5;
+    const fractionY = targetRect.height > 0 ? (centerY - targetRect.top) / targetRect.height : 0.5;
+
     state.zoom = Math.max(.01, Math.min(4, value));
     state.fit = false;
     applyZoom();
+
+    const style = getComputedStyle(image);
+    const paddingLeft = parseFloat(style.paddingLeft) || 0;
+    const paddingTop = parseFloat(style.paddingTop) || 0;
+    const newTargetRect = target.getBoundingClientRect();
+    image.scrollLeft = Math.round(paddingLeft - wrapRect.width / 2 + fractionX * newTargetRect.width);
+    image.scrollTop = Math.round(paddingTop - wrapRect.height / 2 + fractionY * newTargetRect.height);
   }
   function getFitScale(active, image) {
     const style = getComputedStyle(image);
@@ -144,6 +163,13 @@
     if (state.playing) scheduleNext();
     else clearTimeout(state.timer);
   }
+  function startPlayback() {
+    if (!state.frames.length || state.frames.length < 2) return;
+    state.playing = true;
+    $("#play-button").textContent = "Ⅱ";
+    $("#play-button").setAttribute("aria-label", "一時停止");
+    scheduleNext();
+  }
 
   function readGif(bytes) {
     let offset = 0;
@@ -212,7 +238,7 @@
         const minimumCodeSize = readByte();
         const compressed = readSubBlocks();
         if (!palette || !frameWidth || !frameHeight || frameWidth * frameHeight > 40000000) throw new Error("GIFフレームの形式が不正です");
-        frames.push({ left, top, width: frameWidth, height: frameHeight, interlaced: Boolean(imageFlags & 0x40), palette, transparent: control.transparent, disposal: control.disposal, delay: Math.max(20, control.delay), minimumCodeSize, compressed });
+        frames.push({ left, top, width: frameWidth, height: frameHeight, interlaced: Boolean(imageFlags & 0x40), palette, transparent: control.transparent, disposal: control.disposal, delay: Math.max(10, control.delay), minimumCodeSize, compressed });
         control = { delay: 100, disposal: 0, transparent: null };
       } else throw new Error("GIFのデータ構造を読み取れません");
       if (frames.length > 20000) throw new Error("フレーム数が多すぎます（上限: 20000）");
@@ -265,7 +291,40 @@
     return output;
   }
 
+  function clearFrameCache() {
+    state.frameCache.clear();
+    state.frameCacheBytes = 0;
+  }
+
+  function cacheFrame(index, restore) {
+    if (state.frameCache.has(index)) return;
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const bytes = image.data.byteLength;
+    const maxCacheBytes = 128 * 1024 * 1024;
+
+    while (state.frameCache.size && state.frameCacheBytes + bytes > maxCacheBytes) {
+      const oldestIndex = state.frameCache.keys().next().value;
+      const oldest = state.frameCache.get(oldestIndex);
+      state.frameCacheBytes -= oldest.image.data.byteLength;
+      state.frameCache.delete(oldestIndex);
+    }
+
+    if (bytes <= maxCacheBytes) {
+      state.frameCache.set(index, { image, restore });
+      state.frameCacheBytes += bytes;
+    }
+  }
+
   function renderGifFrame(targetIndex) {
+    const cached = state.frameCache.get(targetIndex);
+    if (cached) {
+      ctx.putImageData(cached.image, 0, 0);
+      state.renderedFrame = targetIndex;
+      state.previousFrame = state.frames[targetIndex];
+      state.restoreFrame = cached.restore;
+      return;
+    }
+
     if (targetIndex !== state.renderedFrame + 1) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       state.renderedFrame = -1;
@@ -318,6 +377,7 @@
       state.previousFrame = frame;
       state.restoreFrame = restore;
       state.renderedFrame++;
+      cacheFrame(state.renderedFrame, restore);
     }
   }
 
@@ -326,6 +386,7 @@
     state.renderedFrame = -1;
     state.previousFrame = null;
     state.restoreFrame = null;
+    clearFrameCache();
   }
 
   function decodeGif(parsed) {
@@ -346,6 +407,7 @@
     state.renderedFrame = -1;
     state.previousFrame = null;
     state.restoreFrame = null;
+    clearFrameCache();
     renderList();
     $("#current-name").textContent = item.file.name;
     $("#zoom-value").textContent = "—";
@@ -381,6 +443,7 @@
         const duration = state.frames.reduce((sum, frame) => sum + frame.delay, 0);
         $("#detail-duration").textContent = `${(duration / 1000).toFixed(2)} s`;
         drawFrame(0);
+        startPlayback();
         $("#save-frame-button").disabled = false;
         setStatus(`${item.file.name} を読み込みました`);
       } catch (error) {
@@ -481,6 +544,7 @@
     state.renderedFrame = -1;
     state.previousFrame = null;
     state.restoreFrame = null;
+    clearFrameCache();
     state.fit = true;
     state.zoom = 1;
     $("#image-wrap").hidden = true;

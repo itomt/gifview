@@ -205,3 +205,65 @@ body.light-theme { --bg: #f1f2f4; --panel: #fff; --panel-2: #f8f8fa; --panel-3: 
   .status-text { max-width: 55%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 9px; }
   .view-tool span { display: none; }
 }
+
+@media (pointer: coarse) {
+  .icon-button,
+  .tool-button,
+  .player-icon,
+  .loop-button,
+  .zoom-button,
+  .view-tool,
+  .fit-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .topbar-actions {
+    gap: 4px;
+  }
+
+  .button,
+  .button-small {
+    min-height: 44px;
+  }
+
+  .play-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .player-controls {
+    gap: 2px;
+  }
+
+  .loop-button,
+  .player-icon {
+    display: grid;
+    place-items: center;
+  }
+
+  .player-bar {
+    min-height: 62px;
+  }
+
+  .frame-slider {
+    min-height: 44px;
+  }
+
+  .speed-select select {
+    min-height: 44px;
+  }
+
+  .zoom-value {
+    min-width: 56px;
+    min-height: 44px;
+  }
+
+  .zoom-menu button {
+    min-height: 44px;
+  }
+
+  .bottom-bar {
+    min-height: 54px;
+  }
+}
