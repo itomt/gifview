@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101116">
+  <title>GIF Studio — アニメーションビューアー</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="GIF Studio ホーム">
+        <span class="brand-mark">G</span>
+        <span>gif<span class="brand-light">studio</span></span>
+      </a>
+      <div class="topbar-center">
+        <span class="live-dot"></span>
+        <span>ブラウザー内で安全に処理</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-button" id="theme-button" title="テーマを切り替え" aria-label="テーマを切り替え">◐</button>
+        <button class="button button-primary button-small" id="open-button"><span class="plus">＋</span> ファイルを開く</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-heading">
+          <div>
+            <h1>ライブラリ</h1>
+            <span class="subtle" id="file-count">0 個のファイル</span>
+          </div>
+          <button class="icon-button small-icon" id="clear-button" title="一覧をクリア" aria-label="一覧をクリア">⌫</button>
+        </div>
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input id="search-input" type="search" placeholder="ファイルを検索..." autocomplete="off">
+          <kbd>/</kbd>
+        </label>
+        <div class="file-list" id="file-list" aria-label="ファイル一覧"></div>
+        <button class="drop-card" id="sidebar-add">
+          <span class="drop-plus">＋</span>
+          <span><strong>ファイルを追加</strong><small>GIF・画像を選択 · Shift+クリックでフォルダー</small></span>
+        </button>
+        <div class="sidebar-foot">
+          <span class="privacy-icon">◈</span>
+          ファイルは端末内で処理されます
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <div class="toolbar">
+          <div class="breadcrumb"><span>ライブラリ</span><span class="crumb-sep">/</span><strong id="current-name">プレビュー</strong></div>
+          <div class="toolbar-actions">
+            <button class="tool-button" id="copy-name-button" title="ファイル名をコピー" disabled><span>▣</span><span class="tool-label">名前をコピー</span></button>
+            <button class="tool-button" id="download-button" title="元ファイルをダウンロード" disabled><span>↓</span><span class="tool-label">ダウンロード</span></button>
+            <button class="tool-button" id="save-frame-button" title="表示中のコマをPNGで保存" disabled><span>▧</span><span class="tool-label">コマ保存</span></button>
+            <span class="toolbar-divider"></span>
+            <button class="tool-button" id="fullscreen-button" title="全画面表示 (F)" disabled><span>⛶</span><span class="tool-label">全画面</span></button>
+          </div>
+        </div>
+
+        <section class="viewer">
+          <div class="viewer-stage checker" id="viewer-stage">
+            <div class="empty-state" id="empty-state">
+              <div class="empty-art">
+                <div class="art-glow"></div>
+                <div class="art-card art-card-back">GIF</div>
+                <div class="art-card art-card-front"><span>▶</span><b>GIF</b><i>ANIMATED</i></div>
+                <span class="spark spark-one">✦</span><span class="spark spark-two">✳</span>
+              </div>
+              <h2>GIFに、動きを。</h2>
+              <p>アニメーションGIFを開いて、フレームごとに確認・操作できます。</p>
+              <button class="button button-primary" id="empty-open-button">ファイルを選択 <span>→</span></button>
+              <div class="drop-hint">またはファイルをここにドラッグ＆ドロップ</div>
+              <div class="format-pills"><span>GIF</span><span>PNG</span><span>JPG</span><span>WebP</span></div>
+            </div>
+            <div class="image-wrap" id="image-wrap" hidden>
+              <canvas id="gif-canvas" aria-label="GIFアニメーションプレビュー"></canvas>
+              <img id="still-image" alt="画像プレビュー" hidden>
+            </div>
+            <div class="stage-hud" id="stage-hud" hidden>
+              <span class="hud-pill" id="frame-hud">FRAME 1 / 1</span>
+              <span class="hud-pill" id="zoom-hud">FIT</span>
+            </div>
+            <div class="drop-overlay" id="drop-overlay"><div><span>＋</span><strong>ここにドロップして開く</strong></div></div>
+          </div>
+
+          <div class="player-bar" id="player-bar" hidden>
+            <div class="player-controls">
+              <button class="player-icon" id="previous-button" title="前のフレーム (←)" aria-label="前のフレーム">|◀</button>
+              <button class="play-button" id="play-button" title="再生 / 一時停止 (Space)" aria-label="再生">▶</button>
+              <button class="player-icon" id="next-button" title="次のフレーム (→)" aria-label="次のフレーム">▶|</button>
+              <span class="control-divider"></span>
+              <button class="loop-button active" id="loop-button" title="ループ再生" aria-label="ループ再生">⟳</button>
+              <span class="frame-readout"><b id="frame-current">1</b><span>/</span><span id="frame-total">1</span></span>
+            </div>
+            <input id="frame-slider" class="frame-slider" type="range" min="0" max="0" value="0" aria-label="フレーム位置">
+            <div class="player-options">
+              <label class="speed-select"><span>速度</span>
+                <select id="speed-select" aria-label="再生速度">
+                  <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="details-panel" id="details-panel" hidden>
+          <div class="detail-title"><span class="detail-icon">▤</span><div><strong>ファイル情報</strong><small>選択中のメディア</small></div></div>
+          <div class="detail-items">
+            <div><span>サイズ</span><strong id="detail-dimensions">—</strong></div>
+            <div><span>形式</span><strong id="detail-format">—</strong></div>
+            <div><span>ファイルサイズ</span><strong id="detail-size">—</strong></div>
+            <div><span>フレーム</span><strong id="detail-frames">—</strong></div>
+            <div><span>再生時間</span><strong id="detail-duration">—</strong></div>
+          </div>
+        </section>
+
+        <footer class="bottom-bar">
+          <div class="status-text"><span class="status-dot"></span><span id="status-message">準備完了 — ファイルを開くかドロップしてください</span></div>
+          <div class="view-tools">
+            <button id="background-button" class="view-tool" title="背景を切り替え">▦ <span>背景</span></button>
+            <span class="toolbar-divider"></span>
+            <button id="zoom-out-button" class="view-tool zoom-button" title="縮小">−</button>
+            <div class="zoom-picker" id="zoom-picker">
+              <button id="zoom-value" class="zoom-value" type="button" aria-label="倍率を選択" aria-haspopup="true" aria-expanded="false" aria-controls="zoom-menu" disabled>—</button>
+              <div class="zoom-menu" id="zoom-menu" role="group" aria-label="倍率を選択" hidden>
+                <button type="button" data-zoom="0.25">25%</button>
+                <button type="button" data-zoom="0.5">50%</button>
+                <button type="button" data-zoom="0.75">75%</button>
+                <button type="button" data-zoom="1">100%</button>
+                <button type="button" data-zoom="1.5">150%</button>
+                <button type="button" data-zoom="2">200%</button>
+                <button type="button" data-zoom="3">300%</button>
+                <button type="button" data-zoom="4">400%</button>
+              </div>
+            </div>
+            <button id="zoom-in-button" class="view-tool zoom-button" title="拡大">＋</button>
+            <button id="fit-button" class="view-tool fit-button" title="描画エリアにフィット (0)" aria-label="描画エリアにフィット">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M3 3l5 5m-3 0h3V5m8-2h5v5m0-5-5 5m0-3v3h3M3 16v5h5m-5 0 5-5m0 3v-3H5m11 5h5v-5m0 5-5-5m3 0h-3v3"/></svg>
+            </button>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <input id="file-input" type="file" accept="image/gif,image/png,image/jpeg,image/webp,.gif,.png,.jpg,.jpeg,.webp" multiple hidden>
+  <input id="folder-input" type="file" accept="image/*,.gif" webkitdirectory multiple hidden>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
